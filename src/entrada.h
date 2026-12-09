@@ -1,14 +1,12 @@
 #pragma once
 // Lectura de los gatillos del mando: el dispositivo XInput del juego (red::input, hash 3617596257) añade en cada
 // fotograma un evento por botón o eje a una lista (DynArray<InputEvent>). El mod solo la lee: LT y RT sirven de
-// respaldo de «apuntar» y «disparar» mientras no se hayan visto las marcas oficiales del blackboard.
-// (Hasta la versión 0.2 el mod añadía aquí eventos IK_GyroX/IK_GyroY, pero los menús los recibían también.)
+// respaldo de «apuntar» y «disparar» mientras no se hayan visto las marcas oficiales del blackboard. Esa lectura
+// marca además el fotograma: ahí se lee el giroscopio (giro.cpp).
 #include <cstdint>
 
 namespace gyro {
 
-constexpr uint32_t kIK_GyroX = 272;
-constexpr uint32_t kIK_GyroY = 273;
 constexpr uint32_t kIK_Pad_LeftTrigger = 150;
 constexpr uint32_t kIK_Pad_RightTrigger = 151;
 
@@ -41,6 +39,5 @@ struct ListaEventos {        // red::DynArray<InputEvent>
 };
 
 bool entrada_instalar();
-bool camara_instalar();
 
 }  // namespace gyro

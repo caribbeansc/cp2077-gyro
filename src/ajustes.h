@@ -3,18 +3,24 @@
 
 namespace gyro {
 
-// Ajustes del mod en cp2077_gyro.ini, junto a la DLL. Los del giroscopio que se ven en el juego (modo de activación,
-// sensibilidad...) son los oficiales del menú; aquí solo va lo que el juego no tiene: cómo leer el mando.
+// Ajustes del mod en cp2077_gyro.ini, junto a la DLL. Las preferencias del giroscopio (modo, sensibilidad,
+// estabilización...) van en el menú del juego, como en Switch 2; aquí solo va lo que el juego no tiene: la calibración
+// del mando y las pruebas. El fichero se relee en caliente.
 struct Ajustes {
     bool activo = true;
-    float escala_x = 1.0f, escala_y = 1.0f;  // multiplicador del giro (grados) antes de entregarlo al juego
-    int eje_vertical = 1, eje_cabeceo = 0;   // ejes del mando en Steam Input (0 x, 1 y, 2 z)
-    float signo_x = 1.0f, signo_y = 1.0f;
-    bool espacio_jugador = true;             // "Player Space" (recomendado); 0 = local
-    bool fuente_velocidad = true;            // giro = velocidad angular × dt (1) o diferencia de orientaciones (0)
+    bool invertir_x = false, invertir_y = false;  // calibración del mando, no preferencia (para eso está el menú)
+    float escala = 1.0f;       // multiplicador del giro del mando; 1 = grados reales, como en Switch 2
+    // La estabilización oficial es un umbral por fotograma. Switch 2 va a 30 fps en modo calidad; para que se sienta
+    // igual a otra tasa, el umbral se escala a esta referencia. 0 = umbral literal por fotograma.
+    float fps_referencia = 30.0f;
+    int registro = 1;          // 0 solo arranque y errores, 1 resumen cada 5 s, 2 también cada segundo
+    // Pruebas sin mando: giro sintético en grados por segundo (izquierda, arriba) y saltarse las reglas de activación.
+    float prueba_x = 0, prueba_y = 0;
+    bool prueba_forzar = false;
 };
 
 void ajustes_cargar(HMODULE dll);
+void ajustes_recargar();  // como mucho una vez por segundo y solo si el fichero ha cambiado
 const Ajustes& ajustes();
 
 }  // namespace gyro

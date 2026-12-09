@@ -3,7 +3,9 @@
 // cargador, esto no se usa.
 #include <windows.h>
 
-extern "C" FARPROC g_version_real[17] = {};
+extern "C" {
+FARPROC g_version_real[17] = {};
+}
 
 static const char* const kNombres[17] = {
     "GetFileVersionInfoA",      "GetFileVersionInfoByHandle", "GetFileVersionInfoExA",   "GetFileVersionInfoExW",

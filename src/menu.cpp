@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <shlobj.h>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -10,6 +11,11 @@
 
 namespace gyro {
 namespace {
+
+// Valores oficiales de los preajustes del mando Pro, sacados del ejecutable de Switch 2 (función 0x9f8a80):
+// sensibilidad Precise/Balanced/Freedom y estabilización Minimal/Medium/Strong.
+constexpr float kSensPreciso = 3.f, kSensEquilibrado = 8.f, kSensLibertad = 13.f;
+constexpr float kEstabSuave = 0.75f, kEstabMedia = 1.5f, kEstabFuerte = 3.0f;
 
 OpcionesMenu g_op;
 std::wstring g_ruta;
@@ -52,37 +58,46 @@ void cargar() {
     t.resize(leidos);
     const size_t g = t.find("/controls/gyroaiming");
     if (g == std::string::npos) {
-        log("menú: UserSettings.json aún no tiene el grupo del giroscopio; uso los valores de serie");
+        g_op = OpcionesMenu{};
+        log("menú: UserSettings.json aún no tiene el grupo del giroscopio; uso los valores de serie de Switch 2");
         return;
     }
     const std::string s = t.substr(g);
+    OpcionesMenu op;
     const std::string modo = valor(s, "GyroAimingActivationModeStyleProController");
-    if (modo == "Disabled") g_op.modo = ModoGiro::Desactivado;
-    else if (modo == "AlwaysOn") g_op.modo = ModoGiro::Siempre;
-    else if (modo == "ActivateWhenRanged") g_op.modo = ModoGiro::ArmasDistancia;
-    else if (modo == "ActivateWhenAiming") g_op.modo = ModoGiro::AlApuntar;
-    else if (modo == "Toggle") g_op.modo = ModoGiro::Alternar;
+    if (modo == "Disabled") op.modo = ModoGiro::Desactivado;
+    else if (modo == "AlwaysOn") op.modo = ModoGiro::Siempre;
+    else if (modo == "ActivateWhenRanged") op.modo = ModoGiro::ArmasDistancia;
+    else op.modo = ModoGiro::AlApuntar;
     const std::string preajuste = valor(s, "GyroAimingSensitivityPresetStyleProController");
-    if (preajuste == "Precise") { g_op.sens_h = 1.0f; g_op.sens_v = 0.9f; }
-    else if (preajuste == "Freedom") { g_op.sens_h = 2.6f; g_op.sens_v = 2.2f; }
+    if (preajuste == "Balanced") op.sens_h = op.sens_v = kSensEquilibrado;
+    else if (preajuste == "Freedom") op.sens_h = op.sens_v = kSensLibertad;
     else if (preajuste == "Custom") {
-        g_op.sens_h = numero(valor(s, "GyroAimingHorizontalSensitivityCustomValueStyleProController"), 1.6f);
-        g_op.sens_v = numero(valor(s, "GyroAimingVerticalSensitivityCustomValueStyleProController"), 1.4f);
-    } else { g_op.sens_h = 1.6f; g_op.sens_v = 1.4f; }
+        op.sens_h = numero(valor(s, "GyroAimingHorizontalSensitivityCustomValueStyleProController"), 5.f);
+        op.sens_v = numero(valor(s, "GyroAimingVerticalSensitivityCustomValueStyleProController"), 5.f);
+    } else op.sens_h = op.sens_v = kSensPreciso;
+    op.sens_h = std::fmin(20.f, std::fmax(1.f, op.sens_h));
+    op.sens_v = std::fmin(20.f, std::fmax(1.f, op.sens_v));
     const std::string zm = valor(s, "GyroAimingDeadzonePresetStyleProController");
-    if (zm == "Minimal") g_op.zona_muerta = 0.5f;
-    else if (zm == "Strong") g_op.zona_muerta = 3.0f;
-    else if (zm == "Custom") g_op.zona_muerta = numero(valor(s, "GyroAimingDeadzoneCustomValueStyleProController"), 1.5f);
-    else g_op.zona_muerta = 1.5f;
-    g_op.disparo_abajo = numero(valor(s, "GyroAimingShootSensitivityDownStyleProController"), 1.0f);
-    g_op.zoom = numero(valor(s, "GyroAimingZoomSensitivityStyleProController"), 1.0f);
+    if (zm == "Medium") op.estabilizacion = kEstabMedia;
+    else if (zm == "Strong") op.estabilizacion = kEstabFuerte;
+    else if (zm == "Custom")
+        op.estabilizacion = numero(valor(s, "GyroAimingDeadzoneCustomValueStyleProController"), 2.5f);
+    else op.estabilizacion = kEstabSuave;
+    op.estabilizacion = std::fmin(5.f, std::fmax(0.f, op.estabilizacion));
+    op.zoom = std::fmin(1.f, std::fmax(0.1f, numero(valor(s, "GyroAimingZoomSensitivityStyleProController"), 1.f)));
+    op.disparo_abajo =
+        std::fmin(50.f, std::fmax(1.f, numero(valor(s, "GyroAimingShootSensitivityDownStyleProController"), 17.f)));
     const std::string eje = valor(s, "GyroAimingTurningAxisStyleProController");
-    g_op.eje = eje == "Yaw" ? EjeGiro::Guinada : eje == "Roll" ? EjeGiro::Balanceo : EjeGiro::GuinadaYBalanceo;
-    g_op.invertir_x = booleano(valor(s, "GyroAimingInvertXStyleProController"), false);
-    g_op.invertir_y = booleano(valor(s, "GyroAimingInvertYStyleProController"), false);
-    log("menú: modo %s, sensibilidad %.2f/%.2f, estabilización %.1f, retroceso %.2f, zoom %.2f, eje %s, invertir %d/%d",
-        modo.empty() ? "(de serie)" : modo.c_str(), g_op.sens_h, g_op.sens_v, g_op.zona_muerta, g_op.disparo_abajo,
-        g_op.zoom, eje.empty() ? "(de serie)" : eje.c_str(), g_op.invertir_x, g_op.invertir_y);
+    op.eje = eje == "Roll" ? EjeGiro::Balanceo : eje == "YawPlusRoll" ? EjeGiro::GuinadaYBalanceo : EjeGiro::Guinada;
+    op.invertir_x = booleano(valor(s, "GyroAimingInvertXStyleProController"), false);
+    op.invertir_y = booleano(valor(s, "GyroAimingInvertYStyleProController"), false);
+    g_op = op;
+    log("menú: modo %s, sensibilidad %s %.1f/%.1f, estabilización %s %.1f, zoom %.2f, retroceso %.0f, eje %s, "
+        "invertir %d/%d",
+        modo.empty() ? "(de serie)" : modo.c_str(), preajuste.empty() ? "(de serie)" : preajuste.c_str(), op.sens_h,
+        op.sens_v, zm.empty() ? "(de serie)" : zm.c_str(), op.estabilizacion, op.zoom, op.disparo_abajo,
+        eje.empty() ? "(de serie)" : eje.c_str(), op.invertir_x, op.invertir_y);
 }
 
 }  // namespace

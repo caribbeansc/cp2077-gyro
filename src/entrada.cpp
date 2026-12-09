@@ -5,7 +5,11 @@
 #include <cmath>
 
 #include "direcciones.h"
+#include "ajustes.h"
+#include "giro.h"
 #include "log.h"
+#include "mirada.h"
+#include "reglas.h"
 
 namespace gyro {
 
@@ -43,6 +47,7 @@ uint64_t __fastcall actualizar_gancho(void* dispositivo, ListaEventos* lista, vo
         g_gatillo_der = rt;
     }
     ++g_diag.llamadas;
+    giro_fotograma();
     const uint64_t indice = *reinterpret_cast<uint32_t*>(static_cast<char*>(dispositivo) + 8);
     if (dispositivo != g_diag.ultimo_disp || indice != g_diag.ultimo_indice) {
         log("entrada: dispositivo XInput %p, índice %llu", dispositivo, (unsigned long long)indice);
@@ -51,10 +56,13 @@ uint64_t __fastcall actualizar_gancho(void* dispositivo, ListaEventos* lista, vo
     }
     const ULONGLONG ahora = GetTickCount64();
     if (ahora >= g_diag.siguiente) {
-        if (g_diag.siguiente)
-            log("entrada: %u lecturas del mando en 5 s; LT %.2f RT %.2f", g_diag.llamadas, g_gatillo_izq, g_gatillo_der);
+        if (g_diag.siguiente && ajustes().registro >= 1) {
+            log("entrada: %u lecturas del mando; LT %.2f RT %.2f", g_diag.llamadas, g_gatillo_izq, g_gatillo_der);
+            reglas_informe();
+            mirada_informe();
+        }
         g_diag.llamadas = 0;
-        g_diag.siguiente = ahora + 5000;
+        g_diag.siguiente = ahora + (ajustes().registro >= 2 ? 1000 : 5000);
     }
     return r;
 }
