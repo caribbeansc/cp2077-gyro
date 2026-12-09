@@ -6,6 +6,7 @@
 #include "direcciones.h"
 #include "entrada.h"
 #include "log.h"
+#include "pizarra.h"
 
 bool cargar_version_real();
 
@@ -15,6 +16,7 @@ namespace {
 DWORD WINAPI hilo_inicio(void*) {
     if (!direcciones_abrir()) return 0;
     const bool ok = entrada_instalar() && camara_instalar();
+    if (ok && !pizarra_instalar()) log("pizarra: sin marcas oficiales; «al apuntar» usará el gatillo izquierdo");
     direcciones_cerrar();
     log(ok ? "listo: el giroscopio entra por IK_GyroX/IK_GyroY" : "no se pudo instalar; el juego sigue sin cambios");
     return 0;

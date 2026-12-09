@@ -17,6 +17,7 @@
 #include "entrada.h"
 #include "log.h"
 #include "menu.h"
+#include "pizarra.h"
 
 namespace gyro {
 namespace {
@@ -36,15 +37,19 @@ struct {
     void* ultimo = nullptr;
 } g_d;
 
+// Las marcas oficiales (pizarra.cpp) mandan; si aún no se han visto, se usa el gatillo izquierdo como apuntar.
 bool permitido(const OpcionesMenu& op) {
-    const bool apuntando = g_gatillo_izq > 0.3f;
-    if (apuntando && !g_lt_antes) g_alternado = !g_alternado;
-    g_lt_antes = apuntando;
+    const bool lt = g_gatillo_izq > 0.3f;
+    const int armas = g_marca_armas.load(), apuntar = g_marca_apuntar.load();
+    const bool con_arma = armas >= 0 ? armas == 1 : true;
+    const bool apuntando = apuntar >= 0 ? apuntar == 1 : lt;
+    if (lt && !g_lt_antes) g_alternado = !g_alternado;
+    g_lt_antes = lt;
     switch (op.modo) {
         case ModoGiro::Desactivado: return false;
         case ModoGiro::Siempre: return true;
-        case ModoGiro::ArmasDistancia: return true;   // TODO: marca oficial ActivateGyroAimingForRangedWeapons
-        case ModoGiro::AlApuntar: return apuntando;    // TODO: marca oficial ActivateGyroAimingForAiming
+        case ModoGiro::ArmasDistancia: return con_arma;
+        case ModoGiro::AlApuntar: return apuntando;
         case ModoGiro::Alternar: return g_alternado;
     }
     return false;
@@ -65,13 +70,15 @@ void __fastcall procesador_gancho(void* self, float dt, float* stick, float* rat
     }
     if (base > 0) {
         // El juego niega la guiñada; el mod entrega positivo = girar el mando a la izquierda = mirar a la izquierda.
-        float zoom = g_gatillo_izq > 0.3f ? op.zoom : 1.f;
+        const bool apuntando = g_marca_apuntar.load() >= 0 ? g_marca_apuntar.load() == 1 : g_gatillo_izq > 0.3f;
+        const float zoom = apuntando ? op.zoom : 1.f;
         campo(0x700) = op.sens_h * zoom / base;
         campo(0x704) = op.sens_v * zoom / base;
         campo(0x708) = op.invertir_x ? 1.f : -1.f;
         campo(0x70c) = op.invertir_y ? -1.f : 1.f;
         // Retroceso: al disparar (gatillo derecho), el giro hacia abajo se multiplica.
-        if (giro && g_gatillo_der > 0.3f && giro[1] < 0) giro[1] *= op.disparo_abajo;
+        const bool disparando = g_marca_disparo.load() >= 0 ? g_marca_disparo.load() == 1 : g_gatillo_der > 0.3f;
+        if (giro && disparando && giro[1] < 0) giro[1] *= op.disparo_abajo;
     }
     if (giro && !ok) giro[0] = giro[1] = 0;
     g_original(self, dt, stick, raton, giro, b6, sal_x, sal_y, bandera);
@@ -100,9 +107,9 @@ void __fastcall procesador_gancho(void* self, float dt, float* stick, float* rat
     if (ahora >= g_d.siguiente) {
         if (g_d.siguiente && g_d.llamadas)
             log("cámara: %u fotogramas, %u con giroscopio, %u aplicados; giro máx %.2f/%.2f, salida máx %.2f/%.2f; "
-                "LT %.2f RT %.2f",
+                "LT %.2f RT %.2f, marcas armas %d apuntar %d disparo %d",
                 g_d.llamadas, g_d.con_giro, g_d.permitidas, g_d.max_gx, g_d.max_gy, g_d.max_sx, g_d.max_sy,
-                g_gatillo_izq, g_gatillo_der);
+                g_gatillo_izq, g_gatillo_der, g_marca_armas.load(), g_marca_apuntar.load(), g_marca_disparo.load());
         g_d.llamadas = g_d.con_giro = g_d.permitidas = 0;
         g_d.max_gx = g_d.max_gy = g_d.max_sx = g_d.max_sy = 0;
         g_d.siguiente = ahora + 1000;
