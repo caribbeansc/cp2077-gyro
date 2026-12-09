@@ -34,9 +34,10 @@ void ajustes_cargar(HMODULE dll) {
     g_aj.signo_x = leer_int(L"InvertirX", 0) ? -1.f : 1.f;
     g_aj.signo_y = leer_int(L"InvertirY", 0) ? -1.f : 1.f;
     g_aj.espacio_jugador = leer_int(L"EspacioJugador", 1) != 0;
-    log("ajustes: activo %d, escala %.3f/%.3f, ejes vertical %d cabeceo %d, signos %.0f/%.0f, espacio %s", g_aj.activo,
-        g_aj.escala_x, g_aj.escala_y, g_aj.eje_vertical, g_aj.eje_cabeceo, g_aj.signo_x, g_aj.signo_y,
-        g_aj.espacio_jugador ? "jugador" : "local");
+    g_aj.fuente_velocidad = leer_int(L"FuenteVelocidad", 1) != 0;
+    log("ajustes: activo %d, escala %.3f/%.3f, ejes vertical %d cabeceo %d, signos %.0f/%.0f, espacio %s, fuente %s",
+        g_aj.activo, g_aj.escala_x, g_aj.escala_y, g_aj.eje_vertical, g_aj.eje_cabeceo, g_aj.signo_x, g_aj.signo_y,
+        g_aj.espacio_jugador ? "jugador" : "local", g_aj.fuente_velocidad ? "velocidad" : "cuaternión");
 }
 
 const Ajustes& ajustes() { return g_aj; }

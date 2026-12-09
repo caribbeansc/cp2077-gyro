@@ -6,7 +6,12 @@
 //
 // SetBool (manejador nativo de script, hash 2374179881) acaba llamando a la función virtual +0x110 del blackboard,
 // SetVariant(this, &id, &variante, forzar). El mod engancha esa función la primera vez que la ve y guarda el último
-// valor de cada marca. El id es un puntero a la entrada de la propiedad, cuyo primer campo es el CName de su nombre.
+// valor de cada marca. El id (BlackboardID_Bool) es directamente el CName del nombre del campo: FNV-1a de 64 bits de
+// «ActivateGyroAimingForAiming», sin el nombre de la definición (comprobado en la partida del 9 de diciembre: los ids
+// registrados coinciden con SummonState, GarageState, AutoDriveAvailable...).
+//
+// Los scripts reinician las marcas a false y las vuelven a poner a true en cada actualización de estado, así que la
+// cámara podría leer un false de paso: por eso se guarda también cuándo se vio true por última vez.
 #include <windows.h>
 #include <MinHook.h>
 #include <atomic>
@@ -19,6 +24,7 @@
 namespace gyro {
 
 std::atomic<int> g_marca_armas{-1}, g_marca_apuntar{-1}, g_marca_disparo{-1};
+std::atomic<unsigned long long> g_apuntar_true_ms{0};
 
 namespace {
 
@@ -48,28 +54,33 @@ bool legible(const void* p, size_t n) {
     return static_cast<const char*>(p) + n <= static_cast<const char*>(mbi.BaseAddress) + mbi.RegionSize;
 }
 
+unsigned g_crudos = 0;
+
 void anotar(uint64_t* id, void* variante) {
     if (!id || !variante || !legible(id, 8)) return;
-    const uint64_t v = *id;
-    const uint64_t* entrada = reinterpret_cast<const uint64_t*>(v);
-    uint64_t nombre = 0;
-    if (legible(entrada, 8)) nombre = entrada[0];
+    const uint64_t nombre = *id;
     std::atomic<int>* marca = nombre == kArmas ? &g_marca_armas : nombre == kApuntar ? &g_marca_apuntar
                             : nombre == kDisparo ? &g_marca_disparo : nullptr;
     if (!marca) {
         if (g_registros < 6) {
             ++g_registros;
-            log("pizarra: id %llx, primer campo %llx (no es una marca del giroscopio)", (unsigned long long)v,
-                (unsigned long long)nombre);
+            log("pizarra: id %llx (no es una marca del giroscopio)", (unsigned long long)nombre);
         }
         return;
     }
     // Variante: [0] tipo (bit 0 = valor guardado dentro), [8] valor o puntero al valor.
     const uint64_t* var = static_cast<const uint64_t*>(variante);
+    if (!legible(var, 16)) return;
     const uint8_t* dato = (var[0] & 1) ? reinterpret_cast<const uint8_t*>(&var[1])
                                        : reinterpret_cast<const uint8_t*>(var[1]);
     if (!legible(dato, 1)) return;
     const int nuevo = *dato ? 1 : 0;
+    if (g_crudos < 12) {
+        ++g_crudos;
+        log("pizarra: crudo %llx: variante %llx %llx -> %d", (unsigned long long)nombre, (unsigned long long)var[0],
+            (unsigned long long)var[1], nuevo);
+    }
+    if (marca == &g_marca_apuntar && nuevo) g_apuntar_true_ms.store(GetTickCount64());
     if (marca->exchange(nuevo) != nuevo)
         log("pizarra: %s = %d", marca == &g_marca_armas ? "ActivateGyroAimingForRangedWeapons"
                                : marca == &g_marca_apuntar ? "ActivateGyroAimingForAiming"

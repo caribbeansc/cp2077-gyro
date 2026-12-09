@@ -1,8 +1,9 @@
 #pragma once
 // Conversión del movimiento del mando en giro de cámara (grados de guiñada y cabeceo por lectura).
 //
-// Se usa la orientación que fusiona Steam (cuaternión de InputMotionData_t): el giro entre dos lecturas es exacto
-// aunque el juego no lea a ritmo fijo, sin integrar la velocidad a mano. La gravedad sale del acelerómetro, filtrada.
+// De serie se integra la velocidad angular del giroscopio (InputMotionData_t.rotVel) con el tiempo real entre
+// lecturas; como alternativa, la diferencia entre dos orientaciones fusionadas por Steam (cuaternión). La gravedad
+// sale del acelerómetro, filtrada.
 //
 // Espacios (como los define Jibb Smart, "Player Space" es el recomendado para apuntar):
 //  - Local: guiñada = giro sobre el eje vertical del propio mando.
@@ -22,6 +23,8 @@ struct Quat {
 enum class Espacio { Local, Jugador };
 
 struct GiroCamara {
+    bool valido = false;        // false en la primera lectura tras reiniciar
+    Vec3 rot_q;                 // giro por eje del mando según el cuaternión (diagnóstico), grados
     float guinada = 0;          // grados según el espacio elegido (local o del jugador)
     float cabeceo = 0;          // grados, positivo = mirar arriba
     float guinada_local = 0;    // giro sobre el eje vertical del mando
@@ -37,13 +40,16 @@ public:
     int eje_cabeceo = 0;    // el tercero es el de balanceo
     float signo_guinada = 1, signo_cabeceo = 1;
     Espacio espacio = Espacio::Jugador;
+    // Fuente del giro: velocidad angular del giroscopio × dt (true, la de serie) o diferencia entre dos orientaciones
+    // fusionadas por Steam (false).
+    bool velocidad = true;
 
     // Reinicia (tras una pausa, un menú o un cambio de mando) para no aplicar de golpe el giro acumulado.
     void reiniciar() { hay_previo_ = false; }
 
-    // q: orientación de Steam (normalizada). acel: aceleración en g (ya dividida). Devuelve el giro desde la lectura
-    // anterior, en grados.
-    GiroCamara actualizar(const Quat& q, const Vec3& acel);
+    // q: orientación de Steam (normalizada). vel: velocidad angular en grados/s. dt: segundos desde la lectura
+    // anterior. acel: aceleración en g. Devuelve el giro desde la lectura anterior, en grados.
+    GiroCamara actualizar(const Quat& q, const Vec3& vel, float dt, const Vec3& acel);
 
 private:
     bool hay_previo_ = false;

@@ -1,11 +1,8 @@
 #pragma once
-// Inyección de los eventos de giroscopio en la entrada del juego.
-//
-// El dispositivo XInput del juego (red::input, hash 3617596257) lee el mando en cada fotograma y añade a una lista
-// (DynArray<InputEvent>) un evento por botón o eje. Tras la llamada original, el mod añade dos eventos más, de tipo
-// eje, con las teclas que la versión de Switch 2 usa para el giroscopio: IK_GyroX (272) e IK_GyroY (273). A partir de
-// ahí todo es código oficial del juego: inputUserMappings.xml las convierte en GyroX/GyroY (relativas), el contexto
-// CameraMovement en CameraGyroX/CameraGyroY, y la cámara y las reglas de GyroRestrictions las aplican.
+// Lectura de los gatillos del mando: el dispositivo XInput del juego (red::input, hash 3617596257) añade en cada
+// fotograma un evento por botón o eje a una lista (DynArray<InputEvent>). El mod solo la lee: LT y RT sirven de
+// respaldo de «apuntar» y «disparar» mientras no se hayan visto las marcas oficiales del blackboard.
+// (Hasta la versión 0.2 el mod añadía aquí eventos IK_GyroX/IK_GyroY, pero los menús los recibían también.)
 #include <cstdint>
 
 namespace gyro {

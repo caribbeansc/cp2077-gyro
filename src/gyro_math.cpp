@@ -18,7 +18,7 @@ float norma(const Vec3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 
 }  // namespace
 
-GiroCamara ConversorGiro::actualizar(const Quat& q, const Vec3& acel) {
+GiroCamara ConversorGiro::actualizar(const Quat& q, const Vec3& vel, float dt, const Vec3& acel) {
     GiroCamara r;
     // Gravedad: media lenta del acelerómetro, solo cuando el mando no acelera mucho.
     const float n = norma(acel);
@@ -38,9 +38,12 @@ GiroCamara ConversorGiro::actualizar(const Quat& q, const Vec3& acel) {
     previo_ = q;
     if (d.w < 0) d = {-d.w, -d.x, -d.y, -d.z};
     const float s = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-    if (s < 1e-9f) return r;
-    const float ang = 2.f * std::atan2(s, d.w) * kGrados;
-    const Vec3 rot{d.x / s * ang, d.y / s * ang, d.z / s * ang};  // grados sobre cada eje del mando
+    if (s > 1e-9f) {
+        const float ang = 2.f * std::atan2(s, d.w) * kGrados;
+        r.rot_q = Vec3{d.x / s * ang, d.y / s * ang, d.z / s * ang};
+    }
+    r.valido = true;
+    const Vec3 rot = velocidad ? Vec3{vel.x * dt, vel.y * dt, vel.z * dt} : r.rot_q;  // grados sobre cada eje
 
     const float cabeceo = comp(rot, eje_cabeceo);
     const int eje_balanceo = 3 - eje_vertical - eje_cabeceo;
