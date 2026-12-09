@@ -1,6 +1,6 @@
 build/
 deps/
-re/juego/
+re/game/
 re/*.txt
 re/__pycache__/
 *.log

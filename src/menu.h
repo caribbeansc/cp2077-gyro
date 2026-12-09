@@ -1,24 +1,24 @@
 #pragma once
-// Opciones oficiales del menú «Ajustes del giroscopio» de Switch 2 para el mando Pro (grupo /controls/gyroaiming,
-// variables ...StyleProController), como las guarda el juego en UserSettings.json. En Switch 2 las lee código nativo
-// que la versión de PC no trae; aquí las lee el mod.
+// Official options of Switch 2's "Gyro Settings" menu for the Pro Controller (group /controls/gyroaiming, variables
+// ...StyleProController), as the game stores them in UserSettings.json. On Switch 2 they are read by native code that
+// the PC build does not include; here the mod reads them.
 
 namespace gyro {
 
-enum class ModoGiro { AlApuntar, ArmasDistancia, Siempre, Desactivado };  // mismo orden que el menú oficial
-enum class EjeGiro { Guinada, Balanceo, GuinadaYBalanceo };
+enum class GyroMode { WhenAiming, WhenRanged, AlwaysOn, Disabled };  // same order as the official menu
+enum class TurnAxis { Yaw, Roll, YawPlusRoll };
 
-struct OpcionesMenu {
-    ModoGiro modo = ModoGiro::AlApuntar;
-    float sens_h = 3.0f, sens_v = 3.0f;  // escala oficial de 1 a 20; de serie el preajuste «Apuntado preciso» (3)
-    float estabilizacion = 0.75f;        // umbral oficial en «píxeles» por fotograma; de serie «Suave» (0,75)
-    float zoom = 1.0f;                   // GyroAimingZoomSensitivity, de 0,1 a 1
-    float disparo_abajo = 17.0f;         // GyroAimingShootSensitivityDown, de 1 a 50 (oculto en el mando Pro)
-    EjeGiro eje = EjeGiro::Guinada;      // oculto en el mando Pro; de serie Yaw
-    bool invertir_x = false, invertir_y = false;
+struct MenuOptions {
+    GyroMode mode = GyroMode::WhenAiming;
+    float sens_h = 3.0f, sens_v = 3.0f;  // official 1-20 scale; default is the "Precise" preset (3)
+    float stabilization = 0.75f;         // official threshold in "pixels" per frame; default "Minimal" (0.75)
+    float zoom = 1.0f;                   // GyroAimingZoomSensitivity, 0.1 to 1
+    float shoot_down = 17.0f;            // GyroAimingShootSensitivityDown, 1 to 50 (hidden for the Pro Controller)
+    TurnAxis axis = TurnAxis::Yaw;       // hidden for the Pro Controller; default Yaw
+    bool invert_x = false, invert_y = false;
 };
 
-// Relee UserSettings.json si ha cambiado (barato: comprueba la fecha una vez por segundo).
-const OpcionesMenu& menu_opciones();
+// Rereads UserSettings.json if it changed (cheap: checks the timestamp once per second).
+const MenuOptions& menu_options();
 
 }  // namespace gyro

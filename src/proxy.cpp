@@ -1,13 +1,12 @@
-// Proxy de version.dll: el juego carga esta DLL en lugar de la del sistema (WINEDLLOVERRIDES="version=n,b" en Proton).
-// Cada exportación salta a la función real de la version.dll del sistema. Si el mod se carga como .asi desde otro
-// cargador, esto no se usa.
+// version.dll proxy: the game loads this DLL instead of the system one (WINEDLLOVERRIDES="version=n,b" on Proton).
+// Every export jumps to the real function in the system version.dll.
 #include <windows.h>
 
 extern "C" {
-FARPROC g_version_real[17] = {};
+FARPROC g_real_version[17] = {};
 }
 
-static const char* const kNombres[17] = {
+static const char* const kNames[17] = {
     "GetFileVersionInfoA",      "GetFileVersionInfoByHandle", "GetFileVersionInfoExA",   "GetFileVersionInfoExW",
     "GetFileVersionInfoSizeA",  "GetFileVersionInfoSizeExA",  "GetFileVersionInfoSizeExW", "GetFileVersionInfoSizeW",
     "GetFileVersionInfoW",      "VerFindFileA",               "VerFindFileW",            "VerInstallFileA",
@@ -15,13 +14,13 @@ static const char* const kNombres[17] = {
     "VerQueryValueW",
 };
 
-bool cargar_version_real() {
-    wchar_t ruta[MAX_PATH];
-    UINT n = GetSystemDirectoryW(ruta, MAX_PATH);
+bool load_real_version() {
+    wchar_t path[MAX_PATH];
+    UINT n = GetSystemDirectoryW(path, MAX_PATH);
     if (!n || n > MAX_PATH - 20) return false;
-    lstrcatW(ruta, L"\\version.dll");
-    HMODULE h = LoadLibraryW(ruta);
+    lstrcatW(path, L"\\version.dll");
+    HMODULE h = LoadLibraryW(path);
     if (!h) return false;
-    for (int i = 0; i < 17; ++i) g_version_real[i] = GetProcAddress(h, kNombres[i]);
+    for (int i = 0; i < 17; ++i) g_real_version[i] = GetProcAddress(h, kNames[i]);
     return true;
 }

@@ -1,57 +1,58 @@
-// cp2077-gyro: activa el apuntado con giroscopio oficial (el de la versión de Switch 2) en Cyberpunk 2077 para PC,
-// alimentándolo con el giroscopio que da Steam Input.
+// cp2077-gyro: brings Switch 2's gyro aiming to Cyberpunk 2077 on PC, fed by the gyro that Steam Input provides.
 #include <windows.h>
 #include <MinHook.h>
 
-#include "ajustes.h"
-#include "direcciones.h"
-#include "entrada.h"
+#include "addresses.h"
+#include "input.h"
 #include "log.h"
-#include "mirada.h"
-#include "reglas.h"
+#include "look.h"
+#include "rules.h"
+#include "settings.h"
 
-bool cargar_version_real();
+bool load_real_version();
 
 namespace gyro {
 namespace {
 
-DWORD WINAPI hilo_inicio(void*) {
-    if (!direcciones_abrir()) return 0;
+constexpr const char* kVersion = "0.4.1";
+
+DWORD WINAPI startup_thread(void*) {
+    if (!addresses_open()) return 0;
     if (MH_Initialize() != MH_OK) {
-        log("no se pudo iniciar MinHook; el juego sigue sin cambios");
+        log("could not initialize MinHook; the game is left unchanged");
         return 0;
     }
-    // La cámara primero: si la función de mirada no es la esperada, el mod no toca nada.
-    const bool ok = mirada_instalar() && entrada_instalar();
+    // The camera first: if the look function is not the expected one, the mod touches nothing.
+    const bool ok = look_install() && input_install();
     if (ok) {
-        reglas_instalar();
-        vehiculo_instalar();
+        rules_install();
+        vehicle_install();
     }
-    direcciones_cerrar();
-    log(ok ? "listo: giroscopio de Switch 2 activo (a pie, dispositivos y vehículo)"
-           : "no se pudo instalar; el juego sigue sin cambios");
+    addresses_close();
+    log(ok ? "ready: Switch 2 gyro aiming active (on foot, controlled devices and vehicles)"
+           : "could not install; the game is left unchanged");
     return 0;
 }
 
 }  // namespace
 }  // namespace gyro
 
-extern "C" BOOL WINAPI DllMain(HINSTANCE dll, DWORD motivo, LPVOID) {
-    if (motivo == DLL_PROCESS_ATTACH) {
+extern "C" BOOL WINAPI DllMain(HINSTANCE dll, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(dll);
-        cargar_version_real();
-        // Otros programas de bin/x64 (REDEngineErrorReporter...) cargan también esta DLL: con ellos solo hace de
-        // version.dll, sin registro ni ganchos.
+        load_real_version();
+        // Other programs in bin/x64 (REDEngineErrorReporter...) load this DLL too: for them it is just version.dll,
+        // with no log and no hooks.
         char exe[MAX_PATH];
         GetModuleFileNameA(nullptr, exe, MAX_PATH);
         const char* base = exe;
         for (const char* p = exe; *p; ++p)
             if (*p == '\\' || *p == '/') base = p + 1;
         if (lstrcmpiA(base, "Cyberpunk2077.exe") != 0) return TRUE;
-        gyro::log_abrir(dll);
-        gyro::log("cp2077-gyro 0.4 cargado en %s", exe);
-        gyro::ajustes_cargar(dll);
-        CreateThread(nullptr, 0, gyro::hilo_inicio, nullptr, 0, nullptr);
+        gyro::log_open(dll);
+        gyro::log("cp2077-gyro %s loaded in %s", gyro::kVersion, exe);
+        gyro::settings_load(dll);
+        CreateThread(nullptr, 0, gyro::startup_thread, nullptr, 0, nullptr);
     }
     return TRUE;
 }

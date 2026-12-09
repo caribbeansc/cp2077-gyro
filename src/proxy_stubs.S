@@ -1,10 +1,10 @@
-/* Saltos de las exportaciones de version.dll a la DLL real (tabla g_version_real, rellenada en DllMain). */
+/* version.dll exports jump to the real DLL (table g_real_version, filled in DllMain). */
     .intel_syntax noprefix
     .text
     .macro STUB n
     .globl proxy_\n
 proxy_\n:
-    jmp qword ptr [rip + g_version_real + 8*\n]
+    jmp qword ptr [rip + g_real_version + 8*\n]
     .endm
     STUB 0
     STUB 1
