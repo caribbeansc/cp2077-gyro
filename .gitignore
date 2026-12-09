@@ -1,0 +1,8 @@
+build/
+deps/
+re/juego/
+re/*.txt
+re/__pycache__/
+*.log
+._*
+.DS_Store
